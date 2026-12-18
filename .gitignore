@@ -1,0 +1,43 @@
+# ---- ไฟล์ใหญ่: ISO, ดิสก์ VM, snapshot ----
+*.iso
+*.img
+*.vdi
+*.vmdk
+*.qcow2
+*.vhd
+*.vhdx
+*.sav
+*.utm/
+*.ova
+*.ovf
+VirtualBox VMs/
+Snapshots/
+
+# ---- GNS3: เก็บแค่ไฟล์ .gns3 ไม่เอา image/ดิสก์ของ node ----
+gns3/**/project-files/
+gns3/**/images/
+*.bin
+*.image
+
+# ---- ความลับ: private key, รหัสผ่าน, community string ----
+secrets/*
+!secrets/README.md
+!secrets/*.example
+*.key
+*.pem
+id_rsa*
+id_ed25519*
+!*.pub
+*.env
+
+# ---- Packet capture (อาจมีข้อมูลจริงหลุดเข้ามา) ----
+captures/*
+!captures/README.md
+*.pcap
+*.pcapng
+
+# ---- ระบบ ----
+.DS_Store
+*.swp
+*.tmp
+*.log

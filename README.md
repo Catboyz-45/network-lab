@@ -1,0 +1,98 @@
+# Network Lab: เครือข่ายบริษัทจำลอง 50 คน (HQ + สาขา)
+
+งานฝึกงาน Network Workshop 15 วัน สร้างเครือข่ายจำลองทีละชั้น ตั้งแต่ subnet/VLAN จนถึง Firewall, VPN และ Monitoring
+ทุกอย่างรันใน lab บนเครื่องตัวเอง ไม่แตะระบบจริงของบริษัท
+
+## ภาพรวม
+
+![network diagram](diagrams/network.png)
+
+| ส่วน | รายละเอียด |
+|---|---|
+| HQ | แผนก Office, Server, Guest + DMZ (web server) |
+| สาขา | 1 แผนก |
+| บริการ | DHCP, DNS ภายใน, NAT ออกอินเทอร์เน็ต |
+| ความปลอดภัย | Guest เข้า Server ไม่ได้, Firewall + DMZ แบบ least privilege |
+| เชื่อม HQ–สาขา | Site-to-Site VPN (WireGuard / IPsec) |
+| Monitoring | Zabbix / LibreNMS แจ้งเตือนเมื่อลิงก์ล่ม |
+
+รายละเอียด: [IP plan](docs/ip-plan.md) · [เอกสารออกแบบ](docs/design.md) · [lab-notes](docs/lab-notes.md)
+
+## สภาพแวดล้อม lab
+
+- Host: MacBook Air M4 (ARM64), RAM 16GB
+- Hypervisor: QEMU + HVF สั่งงานด้วย [scripts/lab-vm.sh](scripts/lab-vm.sh) (แทน VirtualBox/UTM เพื่อให้สร้าง VM ด้วยสคริปต์ได้)
+- VM: Ubuntu Server 24.04 ARM64 cloud image + cloud-init, ใช้ linked clone (qcow2 overlay)
+- จำลองอุปกรณ์: Cisco Packet Tracer / GNS3
+- Firewall: _(ระบุ เช่น Ubuntu + nftables แทน pfSense เพราะ pfSense ไม่มีรุ่น ARM)_
+- Network ของแต่ละ VM (**ไม่ใช้ Bridged**):
+  - `mgmt0`: NAT ของ QEMU ไว้โหลดแพ็กเกจ + SSH จาก Mac ที่ `127.0.0.1:222<id>`
+  - `lab0`: ต่อเข้า `vde_switch` ของ `lab-lan` หรือ `lab-dmz` ผ่าน Unix socket ในเครื่อง (เทียบ Internal Network)
+- ไฟล์ใหญ่ (image, ดิสก์ VM, pcap) อยู่ที่ `~/lab/` นอก repo
+
+### ใช้งาน lab
+
+```bash
+scripts/lab-vm.sh create hq-dns01 10 lan      # สร้าง VM (id 10 → SSH port 22210, IP ทดสอบ 10.99.0.10)
+scripts/lab-vm.sh start hq-dns01 [capture]    # บูต (capture = เขียน pcap ของ lab0 ไปที่ ~/lab/captures)
+scripts/lab-vm.sh ssh hq-dns01                # SSH เข้า VM (key: ~/.ssh/lab_ed25519)
+scripts/lab-vm.sh list                        # ดูสถานะ
+scripts/lab-vm.sh stop hq-dns01               # ปิด VM
+```
+
+## อุปกรณ์
+
+| ชื่อ | หน้าที่ | IP (management) | config |
+|---|---|---|---|
+| hq-rtr01 | Router HQ / inter-VLAN | | [configs/hq-rtr01](configs/hq-rtr01) |
+| hq-sw01 | Switch HQ (VLAN 10/20/30) | | [configs/hq-sw01](configs/hq-sw01) |
+| hq-fw01 | Firewall + DMZ | | [configs/hq-fw01](configs/hq-fw01) |
+| hq-dns01 | DHCP + DNS ภายใน | | [configs/hq-dns01](configs/hq-dns01) |
+| hq-web01 | Web server ใน DMZ | | [configs/hq-web01](configs/hq-web01) |
+| hq-mon01 | Zabbix / LibreNMS | | [configs/hq-mon01](configs/hq-mon01) |
+| br-rtr01 | Router สาขา + VPN | | [configs/br-rtr01](configs/br-rtr01) |
+
+ตั้งชื่อเครื่องตามรูปแบบ `hq-xxx01` / `br-xxx01` เมื่อเพิ่มเครื่องให้สร้างโฟลเดอร์ใน `configs/` ชื่อเดียวกัน
+
+## ความคืบหน้า
+
+| วัน | หัวข้อ | สถานะ | รายงาน |
+|---|---|---|---|
+| 0 | Setup lab | 🟨 | [day00](docs/daily/day00.md) |
+| 1 | OSI/TCP-IP + Wireshark | ⬜ | |
+| 2 | IP Addressing / Subnetting | ⬜ | |
+| 3 | Switching, VLAN, Trunk | ⬜ | |
+| 4 | Inter-VLAN Routing | ⬜ | |
+| 5 | Static Routing + ทบทวน | ⬜ | |
+| 6 | DHCP + DNS | ⬜ | |
+| 7 | NAT/PAT + ACL | ⬜ | |
+| 8 | OSPF | ⬜ | |
+| 9 | Firewall + DMZ | ⬜ | |
+| 10 | Linux network tools | ⬜ | |
+| 11 | Monitoring (SNMP) | ⬜ | |
+| 12 | Site-to-Site VPN | ⬜ | |
+| 13 | Troubleshooting Challenge | ⬜ | |
+| 14 | Hardening + เอกสาร | ⬜ | |
+| 15 | Presentation + Demo | ⬜ | |
+
+สถานะ: ⬜ ยังไม่เริ่ม · 🟨 กำลังทำ · ✅ เสร็จ
+
+## โครงสร้าง repo
+
+```text
+docs/           IP plan, เอกสารออกแบบ, lab-notes, รายงานรายวัน (docs/daily/)
+diagrams/       ไฟล์ .drawio + .png ที่ export แล้ว
+configs/        config ของแต่ละอุปกรณ์ แยกโฟลเดอร์ตามชื่อเครื่อง
+gns3/           ไฟล์โปรเจกต์ .gns3 (ไม่รวม image)
+packet-tracer/  ไฟล์ .pkt
+scripts/        สคริปต์ติดตั้งและทดสอบ
+secrets/        ความลับจริง (ถูก ignore เก็บเฉพาะ *.example)
+captures/       ไฟล์ .pcap (ถูก ignore ใส่ภาพ capture ในรายงานแทน)
+```
+
+## กติกา
+
+- ห้าม commit ISO, ดิสก์ VM, snapshot (มีใน `.gitignore` แล้ว)
+- ห้าม commit private key, รหัสผ่าน, SNMP community: ใน config ให้แทนด้วย `<REDACTED>` แล้วเก็บค่าจริงใน `secrets/`
+- ห้ามใช้ password จริงของบริษัทใน lab และห้าม nmap นอก lab
+- ทุกเย็น: snapshot VM แล้ว commit งานของวัน เช่น `day03: VLAN 10/20/30 + trunk`
