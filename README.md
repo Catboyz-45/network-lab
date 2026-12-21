@@ -65,7 +65,7 @@ scripts/lab-vm.sh delete hq-pc01                       # ลบ VM (ต้อง
 | วัน | หัวข้อ | สถานะ | รายงาน |
 |---|---|---|---|
 | 0 | Setup lab | 🟨 | [day00](docs/daily/day00.md) |
-| 1 | OSI/TCP-IP + Wireshark | ⬜ | |
+| 1 | OSI/TCP-IP + Wireshark | ✅ | [day01](docs/daily/day01.md) |
 | 2 | IP Addressing / Subnetting | ⬜ | |
 | 3 | Switching, VLAN, Trunk | ⬜ | |
 | 4 | Inter-VLAN Routing | ⬜ | |
