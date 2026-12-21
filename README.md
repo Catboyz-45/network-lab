@@ -22,23 +22,29 @@
 
 - Host: MacBook Air M4 (ARM64), RAM 16GB
 - Hypervisor: QEMU + HVF สั่งงานด้วย [scripts/lab-vm.sh](scripts/lab-vm.sh) (แทน VirtualBox/UTM เพื่อให้สร้าง VM ด้วยสคริปต์ได้)
-- VM: Ubuntu Server 24.04 ARM64 cloud image + cloud-init, ใช้ linked clone (qcow2 overlay)
+- VM: Ubuntu Server 24.04 ARM64 (server) และ Alpine 3.25 aarch64 (client เบา ๆ) จาก cloud image + cloud-init ใช้ linked clone (qcow2 overlay)
 - จำลองอุปกรณ์: Cisco Packet Tracer / GNS3
 - Firewall: _(ระบุ เช่น Ubuntu + nftables แทน pfSense เพราะ pfSense ไม่มีรุ่น ARM)_
 - Network ของแต่ละ VM (**ไม่ใช้ Bridged**):
-  - `mgmt0`: NAT ของ QEMU ไว้โหลดแพ็กเกจ + SSH จาก Mac ที่ `127.0.0.1:222<id>`
-  - `lab0`: ต่อเข้า `vde_switch` ของ `lab-lan` หรือ `lab-dmz` ผ่าน Unix socket ในเครื่อง (เทียบ Internal Network)
+  - NIC 1 (`mgmt0` บน Ubuntu, `eth0` บน Alpine): NAT ของ QEMU ไว้โหลดแพ็กเกจ + SSH จาก Mac ที่ `127.0.0.1:222<id>`
+  - NIC 2 (`lab0` บน Ubuntu, `eth1` บน Alpine): ต่อเข้า `vde_switch` ของ `lab-lan` หรือ `lab-dmz` ผ่าน Unix socket ในเครื่อง (เทียบ Internal Network)
 - ไฟล์ใหญ่ (image, ดิสก์ VM, pcap) อยู่ที่ `~/lab/` นอก repo
 
 ### ใช้งาน lab
 
 ```bash
-scripts/lab-vm.sh create hq-dns01 10 lan      # สร้าง VM (id 10 → SSH port 22210, IP ทดสอบ 10.99.0.10)
-scripts/lab-vm.sh start hq-dns01 [capture]    # บูต (capture = เขียน pcap ของ lab0 ไปที่ ~/lab/captures)
-scripts/lab-vm.sh ssh hq-dns01                # SSH เข้า VM (key: ~/.ssh/lab_ed25519)
-scripts/lab-vm.sh list                        # ดูสถานะ
-scripts/lab-vm.sh stop hq-dns01               # ปิด VM
+scripts/lab-vm.sh create hq-dns01 10 lan               # สร้าง Ubuntu (id 10 → SSH port 22210, IP ทดสอบ 10.99.0.10)
+scripts/lab-vm.sh create hq-pc01 11 lan 256 alpine     # สร้าง client Alpine RAM 256MB
+scripts/lab-vm.sh start hq-dns01 [capture]             # บูต (capture = เขียน pcap ของ NIC lab ไปที่ ~/lab/captures)
+scripts/lab-vm.sh ssh hq-dns01                         # SSH เข้า VM (key: ~/.ssh/lab_ed25519)
+scripts/lab-vm.sh list                                 # ดูสถานะและขนาดดิสก์
+scripts/lab-vm.sh stop hq-dns01                        # สั่ง poweroff ใน VM
+scripts/lab-vm.sh compact hq-dns01                     # ล้างขยะ + บีบไฟล์ดิสก์ (VM จะถูกปิด)
+scripts/lab-vm.sh delete hq-pc01                       # ลบ VM (ต้องปิดก่อน)
 ```
+
+ดิสก์ของ VM โตขึ้นเรื่อย ๆ จากการอัปเดตใน VM ถ้าพื้นที่ Mac เหลือน้อยให้สั่ง `compact` ทีละเครื่อง
+(ครั้งแรกลด hq-dns01 จาก 3.5GB เหลือ 562MB)
 
 ## อุปกรณ์
 

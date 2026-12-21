@@ -49,10 +49,16 @@
 - [x] Wireshark ติดตั้งแล้วและอ่าน capture ได้ (ยังต้องเปิดใน Wireshark GUI แล้วแคปภาพ)
 - [ ] GNS3: VPCS ทำงานได้แล้ว (ทดสอบนอก GUI) ยังต้องสร้างโปรเจกต์ใน GNS3 GUI ใส่ VPCS 2 ตัวแล้ว ping
 
+## อัปเดต 2026-12-21: ประหยัดดิสก์
+
+- เปลี่ยน hq-pc01, hq-pc02 จาก Ubuntu เป็น Alpine 3.25 (RAM 256MB, ดิสก์ตัวละ ~52MB) NIC lab ชื่อ `eth1`
+- บีบดิสก์ hq-dns01 ด้วย `lab-vm.sh compact` จาก 3.5GB เหลือ 562MB
+- `~/lab` ทั้งหมดลดจาก 11GB เหลือ 1.6GB ทดสอบ ping ระหว่างทั้ง 3 ตัวใหม่แล้ว 0% loss
+
 ## วิธีดู capture สดใน Wireshark
 
 ```bash
-scripts/lab-vm.sh ssh hq-pc02 'sudo tcpdump -U -i lab0 -w -' | /Applications/Wireshark.app/Contents/MacOS/Wireshark -k -i -
+scripts/lab-vm.sh ssh hq-pc02 'sudo tcpdump -U -i eth1 -w -' | /Applications/Wireshark.app/Contents/MacOS/Wireshark -k -i -
 ```
 
 แล้วสั่ง ping จาก VM อีกตัว เช่น `scripts/lab-vm.sh ssh hq-pc01 'ping -c 3 10.99.0.12'`
