@@ -1,0 +1,38 @@
+#!/bin/sh
+# สวิตช์ hq-sw02: Linux bridge แบบแยก VLAN (OpenRC รันไฟล์นี้ตอนบูต และรันซ้ำเองได้)
+set -e
+
+# สร้างสวิตช์ เปิดโหมดแยก VLAN และไม่ให้มี VLAN 1 ติดมาเอง
+ip link del br0 2>/dev/null || true
+ip link add br0 type bridge vlan_filtering 1 vlan_default_pvid 0 stp_state 0
+
+# port ของสวิตช์ไม่ต้องมี IP ของตัวเอง ปิด IPv6 ด้วยเพื่อไม่ให้ส่ง frame ออกไปเอง
+port_up() {
+  sysctl -qw "net.ipv6.conf.$1.disable_ipv6=1"
+  ip addr flush dev "$1"
+  ip link set "$1" master br0 up
+}
+
+# access <port> <vlan>: port ของเครื่องลูก ฝั่งเครื่องลูกไม่เห็น tag
+access() {
+  port_up "$1"
+  bridge vlan add dev "$1" vid "$2" pvid untagged
+}
+
+# trunk <port> <vlan>...: port ระหว่างสวิตช์ ทุก VLAN มี tag กำกับ และไม่รับ frame ที่ไม่มี tag
+trunk() {
+  port="$1"; shift
+  port_up "$port"
+  for vid in "$@"; do bridge vlan add dev "$port" vid "$vid"; done
+}
+
+trunk  eth1 10 20 30 99   # ไป hq-sw01
+access eth2 10            # hq-pc02 (Office)
+access eth3 30            # hq-gst01 (Guest)
+
+# IP ของตัวสวิตช์เองอยู่ใน VLAN 99 (Management)
+bridge vlan add dev br0 vid 99 self
+ip link add link br0 name br0.99 type vlan id 99
+ip addr add 192.168.1.164/28 dev br0.99
+ip link set br0 up
+ip link set br0.99 up

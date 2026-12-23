@@ -36,6 +36,7 @@ Address block: `192.168.0.0/22` (192.168.0.0 – 192.168.3.255, ทั้งห�
 | hq-fw01 | ไป router | 192.168.1.206/30 | ลิงก์ router–firewall (HQ) |
 | hq-fw01 | DMZ | 192.168.1.177/28 | DMZ |
 | hq-sw01 | VLAN 99 | 192.168.1.162/28 | Management (HQ) |
+| hq-sw02 | VLAN 99 | 192.168.1.164/28 | Management (HQ) |
 | hq-fw01 | VLAN 99 | 192.168.1.163/28 | Management (HQ) |
 | hq-dns01 | VLAN 20 | 192.168.1.130/27 | Server (HQ) |
 | hq-mon01 | VLAN 20 | 192.168.1.131/27 | Server (HQ) |

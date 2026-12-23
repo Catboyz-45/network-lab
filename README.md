@@ -28,6 +28,7 @@
 - Network ของแต่ละ VM (**ไม่ใช้ Bridged**):
   - NIC 1 (`mgmt0` บน Ubuntu, `eth0` บน Alpine): NAT ของ QEMU ไว้โหลดแพ็กเกจ + SSH จาก Mac ที่ `127.0.0.1:222<id>`
   - NIC 2 (`lab0` บน Ubuntu, `eth1` บน Alpine): ต่อเข้า `vde_switch` ของ `lab-lan` หรือ `lab-dmz` ผ่าน Unix socket ในเครื่อง (เทียบ Internal Network)
+  - เครื่องที่อยู่ใน [scripts/cables.txt](scripts/cables.txt) จะต่อสายจุดต่อจุดตามไฟล์นั้นแทน และมี NIC lab ได้หลายใบ
 - ไฟล์ใหญ่ (image, ดิสก์ VM, pcap) อยู่ที่ `~/lab/` นอก repo
 
 ### ใช้งาน lab
@@ -39,6 +40,9 @@ scripts/lab-vm.sh start hq-dns01 [capture]             # บูต (capture = �
 scripts/lab-vm.sh ssh hq-dns01                         # SSH เข้า VM (key: ~/.ssh/lab_ed25519)
 scripts/lab-vm.sh list                                 # ดูสถานะและขนาดดิสก์
 scripts/lab-vm.sh stop hq-dns01                        # สั่ง poweroff ใน VM
+scripts/lab-vm.sh wait hq-sw01                         # รอจน SSH ได้และพร้อมใช้
+scripts/test-vlan.sh                                   # ทดสอบ VLAN ทั้งชุด
+scripts/lab-vm.sh push hq-sw01                         # ส่ง configs/hq-sw01/etc เข้า VM (มีผลหลัง restart VM)
 scripts/lab-vm.sh compact hq-dns01                     # ล้างขยะ + บีบไฟล์ดิสก์ (VM จะถูกปิด)
 scripts/lab-vm.sh delete hq-pc01                       # ลบ VM (ต้องปิดก่อน)
 ```
@@ -51,7 +55,8 @@ scripts/lab-vm.sh delete hq-pc01                       # ลบ VM (ต้อง
 | ชื่อ | หน้าที่ | IP (management) | config |
 |---|---|---|---|
 | hq-rtr01 | Router HQ / inter-VLAN | | [configs/hq-rtr01](configs/hq-rtr01) |
-| hq-sw01 | Switch HQ (VLAN 10/20/30) | | [configs/hq-sw01](configs/hq-sw01) |
+| hq-sw01 | Switch HQ (VLAN 10/20/30) | 192.168.1.162 | [configs/hq-sw01](configs/hq-sw01) |
+| hq-sw02 | Switch HQ ตัวที่ 2 ต่อ trunk กับ hq-sw01 | 192.168.1.164 | [configs/hq-sw02](configs/hq-sw02) |
 | hq-fw01 | Firewall + DMZ | | [configs/hq-fw01](configs/hq-fw01) |
 | hq-dns01 | DHCP + DNS ภายใน | | [configs/hq-dns01](configs/hq-dns01) |
 | hq-web01 | Web server ใน DMZ | | [configs/hq-web01](configs/hq-web01) |
@@ -67,7 +72,7 @@ scripts/lab-vm.sh delete hq-pc01                       # ลบ VM (ต้อง
 | 0 | Setup lab | 🟨 | [day00](docs/daily/day00.md) |
 | 1 | OSI/TCP-IP + Wireshark | ✅ | [day01](docs/daily/day01.md) |
 | 2 | IP Addressing / Subnetting | ✅ | [day02](docs/daily/day02.md) |
-| 3 | Switching, VLAN, Trunk | ⬜ | |
+| 3 | Switching, VLAN, Trunk | ✅ | [day03](docs/daily/day03.md) |
 | 4 | Inter-VLAN Routing | ⬜ | |
 | 5 | Static Routing + ทบทวน | ⬜ | |
 | 6 | DHCP + DNS | ⬜ | |

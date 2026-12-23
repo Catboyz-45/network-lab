@@ -1,0 +1,10 @@
+# สายแลนใน lab: หนึ่งบรรทัด = สายหนึ่งเส้น  <เครื่อง>:<port>  <เครื่อง>:<port>
+# port 1 = NIC lab ตัวแรก (eth1 บน Alpine, lab0 บน Ubuntu), port 2 = eth2, ...
+# port ของแต่ละเครื่องต้องเรียง 1, 2, 3 ไม่ข้ามเลข และมีผลตอน start VM ครั้งถัดไป
+# เครื่องที่ไม่อยู่ในไฟล์นี้จะต่อเข้า vde_switch (lab-lan / lab-dmz) เหมือนเดิม
+
+hq-sw01:1  hq-sw02:1     # trunk
+hq-sw01:2  hq-pc01:1     # VLAN 10
+hq-sw01:3  hq-dns01:1    # VLAN 20
+hq-sw02:2  hq-pc02:1     # VLAN 10
+hq-sw02:3  hq-gst01:1    # VLAN 30

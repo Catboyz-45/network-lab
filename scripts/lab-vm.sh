@@ -2,9 +2,11 @@
 # จัดการ VM ของ lab ด้วย QEMU บน Mac Apple Silicon (แทน VirtualBox/UTM)
 #
 #   lab-vm.sh create  <name> <id> [lan|dmz] [ram_mb] [ubuntu|alpine]   สร้าง VM แบบ linked clone
-#   lab-vm.sh start   <name> [capture]   บูต VM (capture = เขียน pcap ของ NIC lab)
+#   lab-vm.sh start   <name> [capture]   บูต VM (capture = เขียน pcap ของ NIC lab ใบแรก)
 #   lab-vm.sh stop    <name>             สั่ง poweroff ใน VM (ไม่ตอบใน 60 วินาทีค่อยปิดแบบดึงปลั๊ก)
 #   lab-vm.sh ssh     <name> [command]   SSH เข้า VM
+#   lab-vm.sh wait    <name>             รอจน SSH ได้และติดตั้งแพ็กเกจครั้งแรกเสร็จ
+#   lab-vm.sh push    <name>             ส่ง configs/<name>/etc เข้า /etc ของ VM (มีผลหลัง restart VM)
 #   lab-vm.sh compact <name>             ล้างไฟล์ขยะ + fstrim ใน VM แล้วบีบไฟล์ดิสก์ (VM จะถูกปิด)
 #   lab-vm.sh delete  <name>             ลบ VM (ต้องปิดก่อน)
 #   lab-vm.sh list                       ดู VM ทั้งหมดและสถานะ
@@ -20,12 +22,15 @@
 #           ชื่อใน VM: ubuntu = lab0, alpine = eth1
 #           เชื่อมกันด้วย Unix socket ในเครื่องเท่านั้น ไม่มี IP/port ออกไปเครือข่ายจริง
 #           (เทียบ Internal Network ของ VirtualBox) switch จะถูกเปิดให้เองตอน start VM
+#   ถ้าเครื่องอยู่ใน scripts/cables.txt จะใช้สายแลนจุดต่อจุดตามไฟล์นั้นแทน vde_switch
+#   (มี NIC lab ได้หลายใบ: port 1 = eth1/lab0, port 2 = eth2, ...)
 set -euo pipefail
 
 LAB_DIR="${LAB_DIR:-$HOME/lab}"
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/lab_ed25519}"
 QEMU_SHARE="$(brew --prefix qemu)/share/qemu"
 DISK_SIZE="15G"
+CABLES="${CABLES:-$(cd "$(dirname "$0")" && pwd)/cables.txt}"
 
 base_img() {
   case "$1" in
@@ -74,6 +79,23 @@ cmd_net_down() {
     fi
     rm -rf "$NET_DIR/$n.pid" "$NET_DIR/$n.ctl" "$NET_DIR/$n.mgmt"
   done
+}
+
+# สายของเครื่องหนึ่ง เรียงตาม port: "<port> <ชื่อไฟล์ socket> <on|off>"
+# เครื่องฝั่งซ้ายของบรรทัดเป็น server ของ socket (on) ฝั่งขวาเป็น client (off)
+cables_of() {
+  [[ -f "$CABLES" ]] || return 0
+  sed 's/#.*//' "$CABLES" | awk -v vm="$1" '
+    NF == 0 { next }
+    NF != 2 || $1 !~ /^[^:]+:[1-9]$/ || $2 !~ /^[^:]+:[1-9]$/ {
+      print "cables.txt อ่านไม่ได้: " $0 > "/dev/stderr"; bad = 1; exit }
+    { if (seen[$1]++ || seen[$2]++) {
+        print "cables.txt: port ถูกเสียบซ้ำ: " $0 > "/dev/stderr"; bad = 1; exit }
+      split($1, a, ":"); split($2, b, ":")
+      sock = a[1] "." a[2]
+      if (a[1] == vm) print a[2], sock, "on"
+      if (b[1] == vm) print b[2], sock, "off" }
+    END { exit bad }' | sort -n
 }
 
 vm_dir() { echo "$LAB_DIR/vms/$1"; }
@@ -177,11 +199,30 @@ cmd_start() {
   if vm_running "$name"; then echo "$name รันอยู่แล้ว"; return; fi
   rm -f "$dir/qemu.pid"
   cmd_net_up >/dev/null
+  # NIC ฝั่ง lab: ตามสายใน cables.txt ถ้าไม่มีสายใช้ vde_switch
+  local nics=() cables port sock server want=1 hex opt
+  hex="$(printf '%02x' "$(conf "$name" id)")"
+  cables="$(cables_of "$name")"
+  if [[ -n "$cables" ]]; then
+    mkdir -p "$NET_DIR/cable"
+    while read -r port sock server; do
+      [[ "$port" == "$want" ]] || { echo "cables.txt: $name ขาด port $want" >&2; exit 1; }
+      # stream ไม่ทำ packet หาย (dgram บน macOS มี buffer 4KB packet ใหญ่จะหาย)
+      # client ต่อใหม่เองทุก 1 วินาที จึง start/restart เครื่องไหนก่อนก็ได้
+      opt=""; [[ "$server" == off ]] && opt=",reconnect-ms=1000"
+      nics+=(-netdev "stream,id=lab$port,server=$server,addr.type=unix,addr.path=$NET_DIR/cable/$sock$opt"
+             -device "virtio-net-pci,netdev=lab$port,mac=52:54:00:1$((port - 1)):00:$hex")
+      want=$((want + 1))
+    done <<< "$cables"
+  else
+    nics=(-netdev "vde,id=lab1,sock=$(net_sock "$(conf "$name" net)")"
+          -device "virtio-net-pci,netdev=lab1,mac=$(conf "$name" mac_lab)")
+  fi
   local dump=()
   if [[ "$capture" == "capture" ]]; then
     mkdir -p "$LAB_DIR/captures"
     local pcap; pcap="$LAB_DIR/captures/$name-$(date +%Y%m%d-%H%M%S).pcap"
-    dump=(-object "filter-dump,id=dump0,netdev=lab,file=$pcap")
+    dump=(-object "filter-dump,id=dump0,netdev=lab1,file=$pcap")
     echo "capture → $pcap"
   fi
   # discard=unmap: เมื่อใน VM ลบไฟล์แล้วสั่ง fstrim พื้นที่จะถูกคืนในไฟล์ disk.qcow2 ด้วย
@@ -194,8 +235,7 @@ cmd_start() {
     -drive "if=virtio,format=raw,readonly=on,file=$dir/seed.iso" \
     -netdev "user,id=mgmt,hostfwd=tcp:127.0.0.1:$(conf "$name" ssh_port)-:22" \
     -device "virtio-net-pci,netdev=mgmt,mac=$(conf "$name" mac_mgmt)" \
-    -netdev "vde,id=lab,sock=$(net_sock "$(conf "$name" net)")" \
-    -device "virtio-net-pci,netdev=lab,mac=$(conf "$name" mac_lab)" \
+    "${nics[@]}" \
     ${dump[@]+"${dump[@]}"} \
     -display none -serial "file:$dir/serial.log" \
     -daemonize -pidfile "$dir/qemu.pid"
@@ -226,12 +266,26 @@ cmd_ssh() {
     lab@127.0.0.1 "$@"
 }
 
+cmd_push() {
+  local name="$1" src; src="$(cd "$(dirname "$0")/.." && pwd)/configs/$1"
+  [[ -d "$src/etc" ]] || { echo "ไม่พบ configs/$name/etc" >&2; exit 1; }
+  # -o = ไฟล์ปลายทางเป็นของ root, netplan ต้องอ่านได้เฉพาะ root
+  COPYFILE_DISABLE=1 tar --no-xattrs --format ustar -C "$src" -cf - $(cd "$src" && find etc -type f ! -name .DS_Store) |
+    cmd_ssh "$name" 'sudo tar -C / -xof - && { [ ! -d /etc/netplan ] || sudo chmod 600 /etc/netplan/*.yaml; }'
+  echo "ส่ง config เข้า $name แล้ว"
+}
+
 wait_ssh() {
   for _ in $(seq 1 60); do
     cmd_ssh "$1" -o ConnectTimeout=3 true 2>/dev/null && return 0
     sleep 3
   done
   echo "SSH เข้า $1 ไม่ได้" >&2; return 1
+}
+
+cmd_wait() {
+  wait_ssh "$1"
+  cmd_ssh "$1" 'cloud-init status --wait >/dev/null 2>&1 || true'
 }
 
 cmd_compact() {
@@ -279,8 +333,10 @@ cmd_list() {
     [[ -f "$conf_file" ]] || continue
     local name st=stopped; name="$(basename "$(dirname "$conf_file")")"
     vm_running "$name" && st="running"
+    local net; net="$(conf "$name" net)"
+    [[ -n "$(cables_of "$name")" ]] && net=cable
     printf '%-12s %-4s %-7s %-5s %-6s %-6s %-7s %s\n' "$name" "$(conf "$name" id)" \
-      "$(conf "$name" os ubuntu)" "$(conf "$name" net)" "$(conf "$name" ram)" \
+      "$(conf "$name" os ubuntu)" "$net" "$(conf "$name" ram)" \
       "$(conf "$name" ssh_port)" "$(du -h "$(vm_dir "$name")/disk.qcow2" | cut -f1)" "$st"
   done
 }
@@ -290,10 +346,12 @@ case "${1:-}" in
   start)    shift; cmd_start "$@" ;;
   stop)     shift; cmd_stop "$@" ;;
   ssh)      shift; cmd_ssh "$@" ;;
+  wait)     shift; cmd_wait "$@" ;;
+  push)     shift; cmd_push "$@" ;;
   compact)  shift; cmd_compact "$@" ;;
   delete)   shift; cmd_delete "$@" ;;
   list)     cmd_list ;;
   net-up)   cmd_net_up ;;
   net-down) cmd_net_down ;;
-  *) sed -n '2,14p' "$0"; exit 1 ;;
+  *) sed -n '2,16p' "$0"; exit 1 ;;
 esac

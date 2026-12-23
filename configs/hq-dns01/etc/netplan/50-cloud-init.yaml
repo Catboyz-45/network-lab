@@ -1,0 +1,14 @@
+network:
+  version: 2
+  ethernets:
+    mgmt0:
+      match: {macaddress: "52:54:00:00:00:0a"}
+      set-name: mgmt0
+      dhcp4: true
+    lab0:  # Server VLAN 20 (ยังไม่มี gateway จนกว่าจะมี router วันที่ 4)
+      match: {macaddress: "52:54:00:10:00:0a"}
+      set-name: lab0
+      addresses: [192.168.1.130/27]
+      routes:
+        # กัน IP ของ lab ที่ยังไม่มีทางไป หลุดออก mgmt0 ไปหาเครือข่ายจริง
+        - {to: 192.168.0.0/22, type: unreachable, metric: 9999}

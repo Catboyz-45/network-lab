@@ -1,0 +1,12 @@
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp
+
+# Office VLAN 10 (ยังไม่มี gateway จนกว่าจะมี router วันที่ 4)
+auto eth1
+iface eth1 inet static
+    address 192.168.0.11/24
+    # กัน IP ของ lab ที่ยังไม่มีทางไป หลุดออก eth0 ไปหาเครือข่ายจริง
+    up ip route add unreachable 192.168.0.0/22 metric 9999

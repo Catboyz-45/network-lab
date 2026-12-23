@@ -1,0 +1,9 @@
+# eth0 = management จาก Mac (NAT ของ QEMU) ไม่ใช่ port ของสวิตช์
+# port ของสวิตช์ (eth1-eth3) ตั้งใน /etc/local.d/switch.start
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp
+    # กัน IP ของ lab ที่ยังไม่มีทางไป หลุดออก eth0 ไปหาเครือข่ายจริง
+    up ip route replace unreachable 192.168.0.0/22 metric 9999

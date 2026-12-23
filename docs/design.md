@@ -18,6 +18,12 @@
 
 ## 4. Switching และ VLAN
 
+- สวิตช์ 2 ตัว (`hq-sw01`, `hq-sw02`) ต่อกันด้วย trunk 802.1Q ที่อนุญาตเฉพาะ VLAN 10, 20, 30, 99
+- port ของเครื่องลูกเป็น access port VLAN เดียว
+- trunk ไม่มี native VLAN: frame ที่ไม่มี tag ถูกทิ้ง และไม่ใช้ VLAN 1
+- IP ของสวิตช์อยู่ใน VLAN 99 (Management) แยกจากผู้ใช้
+- ใน lab ใช้ Linux bridge แทนสวิตช์จริง ผลทดสอบอยู่ใน [day03](daily/day03.md)
+
 ## 5. Routing (static → OSPF)
 
 ## 6. DHCP และ DNS
